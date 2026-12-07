@@ -45,7 +45,8 @@ User.find({ username: 'admin' }).exec(function (err, users) {
   console.log(users);
   if (users.length === 0) {
     console.log('no admin');
-    new User({ username: 'admin', password: 'SuperSecretPassword' }).save(function (err, user, count) {
+    var adminPassword = process.env.ADMIN_PASSWORD || require('crypto').randomBytes(16).toString('hex');
+    new User({ username: 'admin', password: adminPassword }).save(function (err, user, count) {
         if (err) {
           console.log('error saving admin user');
         }
