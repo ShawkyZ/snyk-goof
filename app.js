@@ -13,10 +13,12 @@ require('./db');
 var st = require('st');
 var crypto = require('crypto');
 var express = require('express');
-var http = require('http');
+var https = require('https');
+var fs = require('fs');
 var path = require('path');
 var ejsEngine = require('ejs-locals');
 var cookieParser = require('cookie-parser');
+var csrf = require('csurf');
 var bodyParser = require('body-parser');
 var methodOverride = require('method-override');
 var logger = require('morgan');
@@ -29,6 +31,7 @@ var dustHelpers = require('dustjs-helpers');
 var cons = require('consolidate');
 
 var app = express();
+app.disable('x-powered-by');
 var routes = require('./routes');
 
 // all environments
@@ -44,6 +47,11 @@ app.use(cookieParser());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(fileUpload());
+app.use(csrf({ cookie: true }));
+app.use(function (req, res, next) {
+  res.locals.csrfToken = req.csrfToken();
+  next();
+});
 
 // Routes
 app.use(routes.current_user);
@@ -71,9 +79,14 @@ if (app.get('env') == 'development') {
   app.use(errorHandler());
 }
 
-var token = 'SECRET_TOKEN_f8ed84e8f41e4146403dd4a6bbcea5e418d23a9';
+var token = process.env.SECRET_TOKEN || crypto.randomBytes(24).toString('hex');
 console.log('token: ' + token);
 
-http.createServer(app).listen(app.get('port'), function () {
+var tlsOptions = {
+  key: fs.readFileSync(process.env.TLS_KEY_PATH || path.join(__dirname, 'certs', 'server.key')),
+  cert: fs.readFileSync(process.env.TLS_CERT_PATH || path.join(__dirname, 'certs', 'server.crt'))
+};
+
+https.createServer(tlsOptions, app).listen(app.get('port'), function () {
   console.log('Express server listening on port ' + app.get('port'));
 });
